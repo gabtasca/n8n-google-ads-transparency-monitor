@@ -1,0 +1,453 @@
+{
+  "name": "Tascora | Competitor Google Ads to Google Sheets",
+  "nodes": [
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000001",
+      "name": "Manual test",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000002",
+      "name": "Daily at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000003",
+      "name": "Configure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Set up credentials in the HTTP nodes first. Only enable after reviewing costs.\nconst allowLive = false;\nconst sheetId = 'PASTE_SPREADSHEET_ID';\nconst domains = ['nike.com', 'adidas.com'];\nconst brandNames = [];\nconst advertiserIds = [];\nconst region = 'US';\nconst limit = 1000;\nconst budgetUsd = 0.70;\nconst formats = []; // Optional single format\nconst platforms = []; // Optional single platform\nconst dates = {}; // Optional {dateFrom:'YYYY-MM-DD',dateTo:'YYYY-MM-DD'}\n\nif (!allowLive) throw new Error('Live calls disabled. Read Setup before enabling.');\nif (!/^[\\w-]{20,}$/.test(sheetId) || sheetId.startsWith('PASTE_')) throw new Error('Set the spreadsheet ID.');\nconst list = xs => [...new Set(xs.map(x=>x.trim()).filter(Boolean))];\nconst input={domains:list(domains.map(d=>d.toLowerCase().replace(/^www\\./,''))),brandNames:list(brandNames),advertiserIds:list(advertiserIds),regions:[region],maxAdsPerTarget:limit,formats,platforms};\nfor(const k of ['dateFrom','dateTo']) if(dates[k]) input[k]=dates[k];\nconst n=input.domains.length+input.brandNames.length+input.advertiserIds.length;\nif(n<1||n>10||!Number.isInteger(limit)||limit<n||limit>5000) throw Error('Use 1–10 targets and a total limit from target count to 5000.');\nif(input.domains.some(x=>!/^([a-z0-9-]+\\.)+[a-z]{2,}$/.test(x))||input.advertiserIds.some(x=>!/^AR\\d{10,30}$/.test(x)))throw Error('Check domains and IDs.');\nif(!/^(?:[A-Z]{2}|anywhere)$/.test(region)||formats.length>1||platforms.length>1) throw Error('Check filters.');\nif(!Number.isFinite(budgetUsd)||budgetUsd>3.46||budgetUsd*100000<69*limit+5)throw Error('Set a sufficient cap. Use 0.03 for 40, 0.70 for 1000 or 3.46 for 5000.');\nreturn [{json:{sheetId,budgetUsd,headers:[\"adKey\",\"domain\",\"country\",\"advertiserName\",\"advertiserId\",\"creativeId\",\"format\",\"firstShown\",\"lastShown\",\"transparencyUrl\",\"imageUrl\",\"observedAt\",\"searchType\",\"searchTarget\"],input}}];"
+      }
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000004",
+      "name": "Read Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        240
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Ads!A1:N"
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000005",
+      "name": "Check sheet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg=$('Configure').first().json;\nconst rows=$input.first().json.values || [];\nif (JSON.stringify(rows[0])!==JSON.stringify(cfg.headers)) throw new Error('Import the CSV template in Ads starting at A1. Check column order.');\nreturn [{json:{budgetUsd:cfg.budgetUsd,input:cfg.input,keys:rows.slice(1).map(r=>r[0]).filter(Boolean)}}];"
+      }
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000006",
+      "name": "Tascora Google Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.apify.com/v2/acts/TgSdfnw0IuhnlQe7i/runs?timeout=1200&maxTotalChargeUsd={{ $json.budgetUsd }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.input }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000007",
+      "name": "Only new ads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        220
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cfg=$('Configure').first().json;\nconst seen=new Set($('Check sheet').first().json.keys);\nconst ads=$input.all().flatMap(i=>Array.isArray(i.json)?i.json:[i.json]);\nconst values=[];\nfor(const ad of ads){\n  if(!Object.keys(ad).length) continue;\n  if(!/^AR\\d+$/.test(ad.advertiserId)||!/^CR\\d+$/.test(ad.creativeId)||ad.country!==cfg.input.regions[0]) throw new Error('Unexpected Actor response. Check Apify output.');\n  const adKey=[ad.country,ad.advertiserId,ad.creativeId].join('|');\n  if(seen.has(adKey)) continue;\n  seen.add(adKey);\n  const row={...ad,adKey};\n  values.push(cfg.headers.map(k=>row[k]??''));\n}\nconst chunks=[];\nfor(let i=0;i<values.length;i+=250)chunks.push({json:{values:values.slice(i,i+250)}});\nreturn chunks;"
+      }
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000008",
+      "name": "Append to Ads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2080,
+        220
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 90000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1200
+            }
+          }
+        },
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Ads!A1:N:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {majorDimension: 'ROWS', values: $json.values} }}"
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000009",
+      "name": "Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -150
+      ],
+      "parameters": {
+        "width": 820,
+        "height": 260,
+        "color": 5,
+        "content": "## Setup · Competitor ad monitor\n1. Paste the header from the notes into A1 of a private tab named Ads.\n2. Connect Google Sheets OAuth2 to Read Ads and Append to Ads.\n3. Select the same Header Auth credential on the three Apify HTTP nodes. Name Authorization, value Bearer followed by a space and your Apify token.\n4. Edit Configure and enable allowLive only after reviewing the cap. Test manually before enabling the daily trigger and publishing."
+      }
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000010",
+      "name": "Costs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -150
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 260,
+        "color": 3,
+        "content": "## Costs and limits\nFree workflow. A paid Apify plan is required. [Tascora Actor](https://apify.com/tascora/google-ads-transparency-scraper) charges for delivered results, including previously seen ads, plus a start fee. Default 1,000 ads, USD 0.70 cap. For 5,000 use USD 3.46. Start small with 40 and USD 0.03. No automatic retry of the paid POST.\nThe flow checks status every 20 seconds. No new ads means no write."
+      }
+    },
+    {
+      "name": "Inspect run",
+      "id": "1b304dab-ed1b-446e-adad-000000000011",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1180,
+        240
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const run=$input.first().json.data;\nif(!run||!/^\\w+$/.test(run.id)||run.actId!=='TgSdfnw0IuhnlQe7i')throw Error('Unexpected Apify run.');\nif(!['READY','RUNNING','SUCCEEDED'].includes(run.status)||$runIndex>85)throw Error('Check Apify run '+run.id+' before retrying: '+run.status);\nif(run.status==='SUCCEEDED'&&!/^\\w+$/.test(run.defaultDatasetId||''))throw Error('No dataset ID.');\nreturn [{json:{id:run.id,status:run.status,dataset:run.defaultDatasetId}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "name": "Run succeeded?",
+      "id": "1b304dab-ed1b-446e-adad-000000000012",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1400,
+        240
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a30d38d4-25a2-450a-90ba-2afe204d3012",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "name": "Wait 20 seconds",
+      "id": "1b304dab-ed1b-446e-adad-000000000013",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        1420,
+        510
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "typeVersion": 1.1,
+      "webhookId": "a7501753-ec6b-4645-9050-064d83f04013"
+    },
+    {
+      "name": "Check Apify status",
+      "id": "1b304dab-ed1b-446e-adad-000000000014",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1170,
+        510
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "typeVersion": 4.2,
+      "retryOnFail": false
+    },
+    {
+      "name": "Fetch ads",
+      "id": "1b304dab-ed1b-446e-adad-000000000015",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1640,
+        220
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.dataset }}/items?format=json&clean=true&limit=5000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "typeVersion": 4.2,
+      "retryOnFail": false
+    },
+    {
+      "name": "Sheet header",
+      "id": "1b304dab-ed1b-446e-adad-000000000016",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        20,
+        630
+      ],
+      "parameters": {
+        "width": 1020,
+        "height": 190,
+        "color": 4,
+        "content": "## Ads · paste into A1, then split text into columns using comma\n`adKey,domain,country,advertiserName,advertiserId,creativeId,format,firstShown,lastShown,transparencyUrl,imageUrl,observedAt,searchType,searchTarget`\n \nUse one row per country + advertiser + creative. A blank domain is normal for name and ID queries. Do not overlap runs."
+      },
+      "typeVersion": 1
+    }
+  ],
+  "connections": {
+    "Manual test": {
+      "main": [
+        [
+          {
+            "node": "Configure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Configure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure": {
+      "main": [
+        [
+          {
+            "node": "Read Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Ads": {
+      "main": [
+        [
+          {
+            "node": "Check sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check sheet": {
+      "main": [
+        [
+          {
+            "node": "Tascora Google Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tascora Google Ads": {
+      "main": [
+        [
+          {
+            "node": "Inspect run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new ads": {
+      "main": [
+        [
+          {
+            "node": "Append to Ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inspect run": {
+      "main": [
+        [
+          {
+            "node": "Run succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Fetch ads",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 20 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 20 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check Apify status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Apify status": {
+      "main": [
+        [
+          {
+            "node": "Inspect run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch ads": {
+      "main": [
+        [
+          {
+            "node": "Only new ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "executionTimeout": 1800
+  },
+  "pinData": {},
+  "tags": []
+}
