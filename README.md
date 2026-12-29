@@ -6,6 +6,28 @@ Track which creatives appear for competing brands without copying ads into a spr
 
 The template is free. Tascora publishes the paid Actor used by this workflow. You need your own paid Apify account, n8n instance and Google Sheets credentials. No API tokens or Actor source code are included. Both live calls and scheduling are off on import.
 
+## Preview the results before connecting Apify
+
+[View 20 real ads in a table](amazon-us-sample.csv) · [Download CSV](https://raw.githubusercontent.com/gabtasca/n8n-google-ads-transparency-monitor/main/amazon-us-sample.csv)
+
+This is a nine-column preview, not the sheet header. Use **Ads.csv** for setup.
+
+### Example: which advertisers match amazon.com?
+
+In the first 20 results of a US search on December 29, 2026, three advertisers appeared. All 20 were text ads. This sample illustrates attribution, not market share.
+
+| Advertiser | Ads in sample | Example creative |
+| --- | ---: | --- |
+| Amazon.com Services LLC | 18 | [View on Google](https://adstransparency.google.com/advertiser/AR15974021587678527489/creative/CR00337581895434895361) |
+| The Clorox Company | 1 | [View on Google](https://adstransparency.google.com/advertiser/AR06573047774051303425/creative/CR02220817714908233729) |
+| VC ONE VENTURES PRIVATE LIMITED | 1 | [View on Google](https://adstransparency.google.com/advertiser/AR00988840980666908673/creative/CR13831651261453172737) |
+
+A domain match does not establish ownership. To follow just one advertiser, copy its advertiser ID from the results and search by that ID.
+
+## Try a small search
+
+Set the domain to `amazon.com`, country to `US` and total limit to **40**. At default memory, 40 results cost about **$0.028** including the start fee. Results change over time.
+
 ## Set up a first run
 
 1. Import Ads.csv into a private Google spreadsheet. Name the tab **Ads** and keep all 14 headers in A1 through N1. Give the connected Google account edit access.
