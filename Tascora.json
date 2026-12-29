@@ -46,7 +46,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Set up credentials in the HTTP nodes first. Only enable after reviewing costs.\nconst allowLive = false;\nconst sheetId = 'PASTE_SPREADSHEET_ID';\nconst domains = ['nike.com', 'adidas.com'];\nconst brandNames = [];\nconst advertiserIds = [];\nconst region = 'US';\nconst limit = 1000;\nconst budgetUsd = 0.70;\nconst formats = []; // Optional single format\nconst platforms = []; // Optional single platform\nconst dates = {}; // Optional {dateFrom:'YYYY-MM-DD',dateTo:'YYYY-MM-DD'}\n\nif (!allowLive) throw new Error('Live calls disabled. Read Setup before enabling.');\nif (!/^[\\w-]{20,}$/.test(sheetId) || sheetId.startsWith('PASTE_')) throw new Error('Set the spreadsheet ID.');\nconst list = xs => [...new Set(xs.map(x=>x.trim()).filter(Boolean))];\nconst input={domains:list(domains.map(d=>d.toLowerCase().replace(/^www\\./,''))),brandNames:list(brandNames),advertiserIds:list(advertiserIds),regions:[region],maxAdsPerTarget:limit,formats,platforms};\nfor(const k of ['dateFrom','dateTo']) if(dates[k]) input[k]=dates[k];\nconst n=input.domains.length+input.brandNames.length+input.advertiserIds.length;\nif(n<1||n>10||!Number.isInteger(limit)||limit<n||limit>5000) throw Error('Use 1–10 targets and a total limit from target count to 5000.');\nif(input.domains.some(x=>!/^([a-z0-9-]+\\.)+[a-z]{2,}$/.test(x))||input.advertiserIds.some(x=>!/^AR\\d{10,30}$/.test(x)))throw Error('Check domains and IDs.');\nif(!/^(?:[A-Z]{2}|anywhere)$/.test(region)||formats.length>1||platforms.length>1) throw Error('Check filters.');\nif(!Number.isFinite(budgetUsd)||budgetUsd>3.46||budgetUsd*100000<69*limit+5)throw Error('Set a sufficient cap. Use 0.03 for 40, 0.70 for 1000 or 3.46 for 5000.');\nreturn [{json:{sheetId,budgetUsd,headers:[\"adKey\",\"domain\",\"country\",\"advertiserName\",\"advertiserId\",\"creativeId\",\"format\",\"firstShown\",\"lastShown\",\"transparencyUrl\",\"imageUrl\",\"observedAt\",\"searchType\",\"searchTarget\"],input}}];"
+        "jsCode": "// Set up credentials in the HTTP nodes first. Only enable after reviewing costs.\nconst allowLive = false;\nconst sheetId = 'PASTE_SPREADSHEET_ID';\nconst monitorId = 'competitors-us';\nif (!/^[a-z0-9][a-z0-9-]{2,62}$/.test(monitorId)) throw Error('Choose a monitor ID of 3–63 lowercase letters, digits or hyphens.');\nconst domains = ['nike.com', 'adidas.com'];\nconst brandNames = [];\nconst advertiserIds = [];\nconst region = 'US';\nconst limit = 1000;\nconst budgetUsd = 0.70;\nconst formats = []; // Optional single format\nconst platforms = []; // Optional single platform\nconst dates = {}; // Optional {dateFrom:'YYYY-MM-DD',dateTo:'YYYY-MM-DD'}\n\nif (!allowLive) throw new Error('Live calls disabled. Read Setup before enabling.');\nif (!/^[\\w-]{20,}$/.test(sheetId) || sheetId.startsWith('PASTE_')) throw new Error('Set the spreadsheet ID.');\nconst list = xs => [...new Set(xs.map(x=>x.trim()).filter(Boolean))];\nconst input={mode:'changes',monitorId,domains:list(domains.map(d=>d.toLowerCase().replace(/^www\\./,''))),brandNames:list(brandNames),advertiserIds:list(advertiserIds),regions:[region],maxAdsPerTarget:limit,formats,platforms};\nfor(const k of ['dateFrom','dateTo']) if(dates[k]) input[k]=dates[k];\nconst n=input.domains.length+input.brandNames.length+input.advertiserIds.length;\nif(n<1||n>10||!Number.isInteger(limit)||limit<n||limit>5000) throw Error('Use 1–10 targets and a total limit from target count to 5000.');\nif(input.domains.some(x=>!/^([a-z0-9-]+\\.)+[a-z]{2,}$/.test(x))||input.advertiserIds.some(x=>!/^AR\\d{10,30}$/.test(x)))throw Error('Check domains and IDs.');\nif(!/^(?:[A-Z]{2}|anywhere)$/.test(region)||formats.length>1||platforms.length>1) throw Error('Check filters.');\nif(!Number.isFinite(budgetUsd)||budgetUsd>3.46||budgetUsd*100000<69*limit+5)throw Error('Set a sufficient cap. Use 0.03 for 40, 0.70 for 1000 or 3.46 for 5000.');\nreturn [{json:{sheetId,budgetUsd,headers:[\"adKey\",\"domain\",\"country\",\"advertiserName\",\"advertiserId\",\"creativeId\",\"format\",\"firstShown\",\"lastShown\",\"transparencyUrl\",\"imageUrl\",\"observedAt\",\"searchType\",\"searchTarget\",\"monitorStatus\"],summaryHeaders:[\"savedAt\",\"monitorId\",\"runId\",\"status\",\"totalAds\",\"baseline\",\"newAds\",\"seen\",\"returning\",\"notObserved\",\"advertisers\",\"formats\",\"largestSharePct\",\"topThreeSharePct\",\"firstShown7d\",\"medianDays\",\"summary\",\"byFormat\",\"byAdvertiser\"],input}}];"
       }
     },
     {
@@ -65,7 +65,7 @@
           "timeout": 30000
         },
         "method": "GET",
-        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Ads!A1:N"
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values:batchGet?ranges=Ads!A1:O1&ranges=Ads!A2:A&ranges=Summary!A1:S1"
       },
       "retryOnFail": false
     },
@@ -80,7 +80,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const cfg=$('Configure').first().json;\nconst rows=$input.first().json.values || [];\nif (JSON.stringify(rows[0])!==JSON.stringify(cfg.headers)) throw new Error('Import the CSV template in Ads starting at A1. Check column order.');\nreturn [{json:{budgetUsd:cfg.budgetUsd,input:cfg.input,keys:rows.slice(1).map(r=>r[0]).filter(Boolean)}}];"
+        "jsCode": "const cfg=$('Configure').first().json;\nconst ranges=$input.first().json.valueRanges||[];\nfor(const [i,headers] of [[0,cfg.headers],[2,cfg.summaryHeaders]]) {\n if(JSON.stringify(ranges[i]?.values?.[0])!==JSON.stringify(headers))throw Error('Check the Ads and Summary CSV headers before running.');\n}\nreturn [{json:{budgetUsd:cfg.budgetUsd,input:cfg.input,keys:(ranges[1].values||[]).map(r=>r[0]).filter(Boolean)}}];"
       }
     },
     {
@@ -112,8 +112,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1860,
-        220
+        2320,
+        350
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
@@ -126,8 +126,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2080,
-        220
+        2540,
+        350
       ],
       "parameters": {
         "authentication": "predefinedCredentialType",
@@ -142,7 +142,7 @@
           }
         },
         "method": "POST",
-        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Ads!A1:N:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Ads!A1:O:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ {majorDimension: 'ROWS', values: $json.values} }}"
@@ -162,7 +162,7 @@
         "width": 820,
         "height": 260,
         "color": 5,
-        "content": "## Setup · Competitor ad monitor\n1. Paste the header from the notes into A1 of a private tab named Ads.\n2. Connect Google Sheets OAuth2 to Read Ads and Append to Ads.\n3. Select the same Header Auth credential on the three Apify HTTP nodes. Name Authorization, value Bearer followed by a space and your Apify token.\n4. Edit Configure and enable allowLive only after reviewing the cap. Test manually before enabling the daily trigger and publishing."
+        "content": "## Track competitor ads and compare runs\n1. Create Ads and Summary tabs using both notes below. Set Google Sheets OAuth2 on Read Ads, Append summary and Append to Ads.\n2. Set Header Auth on all four Apify requests. Use Authorization with Bearer followed by a space and your Apify token.\n3. Edit Configure. Use a dedicated monitorId per search. Enable allowLive only after checking costs. Test manually before scheduling."
       }
     },
     {
@@ -178,7 +178,7 @@
         "width": 760,
         "height": 260,
         "color": 3,
-        "content": "## Costs and limits\nFree workflow. A paid Apify plan is required. [Tascora Actor](https://apify.com/tascora/google-ads-transparency-scraper) charges for delivered results, including previously seen ads, plus a start fee. Default 1,000 ads, USD 0.70 cap. For 5,000 use USD 3.46. Start small with 40 and USD 0.03. No automatic retry of the paid POST.\nThe flow checks status every 20 seconds. No new ads means no write."
+        "content": "## Costs and limits\nFree workflow. Use a paid Apify plan for recurring searches. [Tascora Actor](https://apify.com/tascora/google-ads-transparency-scraper) charges for delivered results, including previously seen ads, plus a start fee. Default 1,000 ads, USD 0.70 cap. For 5,000 use USD 3.46. Start small with 40 and USD 0.03. No automatic retry of the paid POST.\nThe flow checks status every 20 seconds. Summary logs even runs with no new ads. Do not overlap runs."
       }
     },
     {
@@ -191,7 +191,7 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const run=$input.first().json.data;\nif(!run||!/^\\w+$/.test(run.id)||run.actId!=='TgSdfnw0IuhnlQe7i')throw Error('Unexpected Apify run.');\nif(!['READY','RUNNING','SUCCEEDED'].includes(run.status)||$runIndex>85)throw Error('Check Apify run '+run.id+' before retrying: '+run.status);\nif(run.status==='SUCCEEDED'&&!/^\\w+$/.test(run.defaultDatasetId||''))throw Error('No dataset ID.');\nreturn [{json:{id:run.id,status:run.status,dataset:run.defaultDatasetId}}];"
+        "jsCode": "const run=$input.first().json.data;\nif(!run||!/^\\w+$/.test(run.id)||run.actId!=='TgSdfnw0IuhnlQe7i')throw Error('Unexpected Apify run.');\nif(!['READY','RUNNING','SUCCEEDED'].includes(run.status)||$runIndex>85)throw Error('Check Apify run '+run.id+' before retrying: '+run.status);\nif(run.status==='SUCCEEDED'&&!/^\\w+$/.test(run.defaultDatasetId||''))throw Error('No dataset ID.');\nif(run.status==='SUCCEEDED'&&!/^[a-zA-Z0-9]+$/.test(run.defaultKeyValueStoreId||''))throw Error('Missing OUTPUT store.');\nreturn [{json:{store:run.defaultKeyValueStoreId,id:run.id,status:run.status,dataset:run.defaultDatasetId}}];"
       },
       "typeVersion": 2
     },
@@ -269,8 +269,8 @@
       "id": "1b304dab-ed1b-446e-adad-000000000015",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        1640,
-        220
+        2100,
+        350
       ],
       "parameters": {
         "method": "GET",
@@ -294,9 +294,88 @@
       ],
       "parameters": {
         "width": 1020,
-        "height": 190,
+        "height": 250,
         "color": 4,
-        "content": "## Ads · paste into A1, then split text into columns using comma\n`adKey,domain,country,advertiserName,advertiserId,creativeId,format,firstShown,lastShown,transparencyUrl,imageUrl,observedAt,searchType,searchTarget`\n \nUse one row per country + advertiser + creative. A blank domain is normal for name and ID queries. Do not overlap runs."
+        "content": "## Ads · paste in A1 and split by comma\n`adKey,domain,country,advertiserName,advertiserId,creativeId,format,firstShown,lastShown,transparencyUrl,imageUrl,observedAt,searchType,searchTarget,monitorStatus`\n\nOne row per creative and advertiser per country. Filter monitorStatus by NEW. Earlier rows keep their first status."
+      },
+      "typeVersion": 1
+    },
+    {
+      "name": "Fetch summary",
+      "id": "1b304dab-ed1b-446e-adad-000000000017",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1640,
+        210
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/key-value-stores/{{ $json.store }}/records/OUTPUT",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 90000
+        }
+      },
+      "typeVersion": 4.2,
+      "retryOnFail": false
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000018",
+      "name": "Prepare summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1860,
+        210
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const o=$input.first().json;\nif(o.status==='NOT_STARTED')throw Error(o.message||'Search blocked. Check Apify.');\nconst a=o.analytics,m=o.monitoring,run=$('Run succeeded?').item.json;\nif(!a||!m||m.monitorId!==$('Configure').first().json.input.monitorId||a.totalAds!==o.delivered)throw Error('Check Actor version and monitor ID.');\nconst c=m.counts;\nconst leaders=a.advertisers.slice(0,10).map(b=>[String(b.name||'').slice(0,120),b.id,b.count]);\nconst row=[new Date().toISOString(),m.monitorId,run.id,m.status,a.totalAds,c.BASELINE,c.NEW,c.SEEN,c.RETURNING,m.notObservedCount??'',a.distinctAdvertisers,a.distinctFormats,a.largestAdvertiserPct??'',a.topThreeAdvertisersPct??'',a.firstShownLast7Days.count,a.observedSpanDays.median??'',a.summary,JSON.stringify(a.byFormat),JSON.stringify(leaders)];\nreturn [{json:{values:[row],dataset:run.dataset}}];"
+      }
+    },
+    {
+      "id": "52e9cf7e-c3c2-4a86-ad6f-000000000019",
+      "name": "Append summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        20
+      ],
+      "parameters": {
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 90000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1200
+            }
+          }
+        },
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Configure').first().json.sheetId }}/values/Summary!A1:S:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {majorDimension: 'ROWS', values: $json.values} }}"
+      },
+      "retryOnFail": false
+    },
+    {
+      "name": "Summary header",
+      "id": "1b304dab-ed1b-446e-adad-000000000020",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1140,
+        760
+      ],
+      "parameters": {
+        "width": 1080,
+        "height": 280,
+        "color": 4,
+        "content": "## Summary · paste in A1 and split by comma\n`savedAt,monitorId,runId,status,totalAds,baseline,newAds,seen,returning,notObserved,advertisers,formats,largestSharePct,topThreeSharePct,firstShown7d,medianDays,summary,byFormat,byAdvertiser`\n\nOne row per run. BASELINE establishes history. NEW covers the prior 30 saved samples. RETURNING means seen earlier but absent last time. Missing ads may still be active. Inspect EMPTY or INCOMPLETE before drawing conclusions."
       },
       "typeVersion": 1
     }
@@ -394,7 +473,7 @@
       "main": [
         [
           {
-            "node": "Fetch ads",
+            "node": "Fetch summary",
             "type": "main",
             "index": 0
           }
@@ -435,6 +514,33 @@
         [
           {
             "node": "Only new ads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch summary": {
+      "main": [
+        [
+          {
+            "node": "Prepare summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare summary": {
+      "main": [
+        [
+          {
+            "node": "Append summary",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch ads",
             "type": "main",
             "index": 0
           }
