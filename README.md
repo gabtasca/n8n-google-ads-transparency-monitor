@@ -1,0 +1,41 @@
+# Monitor competitor Google Ads in Google Sheets with n8n
+
+Track which creatives appear for competing brands without copying ads into a spreadsheet by hand. Search up to ten domains, company names or Google advertiser IDs in one country. The first run builds a baseline. Later runs append only previously unseen ads.
+
+**[Download the workflow](Tascora.json)** · **[Get the sheet header](Ads.csv)** · **[View the paid Actor on Apify](https://apify.com/tascora/google-ads-transparency-scraper)**
+
+The template is free. Tascora publishes the paid Actor used by this workflow. You need your own paid Apify account, n8n instance and Google Sheets credentials. No API tokens or Actor source code are included. Both live calls and scheduling are off on import.
+
+## Set up a first run
+
+1. Import Ads.csv into a private Google spreadsheet. Name the tab **Ads** and keep all 14 headers in A1 through N1. Give the connected Google account edit access.
+2. Download the raw Tascora.json file and use **Import from File** in n8n. The workflow uses built-in nodes.
+3. Select the same Google Sheets OAuth2 credential on **Read Ads** and **Append to Ads**. For self-hosted OAuth, enable the Google Sheets API in your Google project.
+4. Create an n8n Header Auth credential with name `Authorization` and value `Bearer YOUR_APIFY_TOKEN`. Select it on **Tascora Google Ads**, **Check Apify status** and **Fetch ads**. Never paste a token in the workflow or spreadsheet.
+5. Edit **Configure**. Set sheetId to the part of the spreadsheet URL between `/d/` and `/edit`. Replace the demo domains. To search only by name, set domains to an empty array and brandNames to `['Nike']`. For a precise match use advertiserIds with IDs beginning with AR. Names may resolve to a different legal entity.
+6. Set region, limit and budgetUsd. Optional dates, format and platform values follow the [Actor input schema](https://apify.com/tascora/google-ads-transparency-scraper/input-schema). Start with 40 ads and a 0.03 cap. Change allowLive to true only when ready to incur charges. Execute manually and review the Ads tab.
+7. For daily monitoring, enable **Daily at 09:00** and activate the workflow. The timezone is America/Sao_Paulo. Avoid overlapping runs on the same sheet.
+
+## Cost controls
+
+| Total result limit | Suggested cap per run | 30 runs at the cap |
+|---|---|---|
+| 40 | $0.03 | $0.90 |
+| 1,000 (default) | $0.70 | $21.00 |
+| 5,000 | $3.46 | $103.80 |
+
+The Actor charges $0.69 per 1,000 delivered ads plus a start fee. Previously seen results may be billed again before deduplication. These caps exclude subscriptions and n8n hosting. A cap applies to one run, not the whole month.
+
+## What gets saved
+
+The workflow checks the sheet header, starts one asynchronous Actor run, checks its status every 20 seconds and fetches results after success. Allow up to 30 minutes in n8n. New rows are sent in batches of 250 as raw values. For name and ID searches the domain may be blank. Use searchTarget and searchType to trace the query.
+
+Each country, advertiser ID and creative ID combination appears once. Observed time means first discovery by this workflow. It does not update existing rows, infer spend or detect removals. Results are a sample. An empty dataset or a run with no new ads produces no write. The workflow reads the existing sheet on each run, so archive large histories with care.
+
+If the workflow stops after starting the Actor, inspect the Apify run and sheet before restarting. A new start can incur another charge. An empty dataset may also indicate a plan or budget issue. Check the Actor OUTPUT record.
+
+## Offline checks
+
+Run `node test.cjs` with Node.js 24 to exercise validation, simulated run states and 5,000-row batching without network requests.
+
+The workflow passed validation with `@n8n/workflow-sdk` 1.7.3. Importing and exporting it preserved all 16 nodes, their parameters and connections. A live end-to-end run with Apify and Google Sheets is still unverified.
