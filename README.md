@@ -2,6 +2,14 @@
 
 Track which creatives appear for competing brands without copying ads into a spreadsheet by hand. Search up to ten domains, company names or Google advertiser IDs in one country. The first run builds a baseline. Later runs append only previously unseen ads.
 
+## See what changed
+
+[![Tascora dashboard comparing two checks for amazon.com](demo/Tascora-Preview.png)](demo/Tascora-Demo.pdf)
+
+**[View the one-page demo](demo/Tascora-Demo.pdf)** · [Download the interactive HTML](https://raw.githubusercontent.com/gabtasca/n8n-google-ads-transparency-monitor/main/demo/Tascora-Demo.html) (save and open locally)
+
+Replay three simulated checks using 40 real US ads for amazon.com. The second check finds 10 creative IDs missing from the baseline. “New” means first detected by this monitor, regardless of launch date. The demo runs offline without API credits.
+
 **[Download the workflow](Tascora.json)** · **[Ads header](Ads.csv)** · **[Summary header](Summary.csv)** · **[View the paid Actor on Apify](https://apify.com/tascora/google-ads-transparency-scraper)**
 
 The template is free. Tascora publishes the paid Actor used by this workflow. You need your own paid Apify account, n8n instance and Google Sheets credentials. No API tokens or Actor source code are included. Both live calls and scheduling are off on import.
